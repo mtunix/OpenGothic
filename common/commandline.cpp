@@ -16,6 +16,8 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
+#include <charconv>
 
 #include "utils/installdetect.h"
 #include "utils/fileutil.h"
@@ -75,12 +77,38 @@ static std::u16string u16Argv(const char** argv, int i) {
 #endif
   }
 
+// arguments of original game: '-name' or '-name:value', case-insensitive
+static bool isVanillaArg(std::string_view arg, std::string_view name, std::string_view& value) {
+  const auto sep = arg.find(':');
+  const auto key = arg.substr(0,sep);
+  if(key.size()!=name.size())
+    return false;
+  for(size_t i=0; i<key.size(); ++i)
+    if(std::tolower(uint8_t(key[i]))!=std::tolower(uint8_t(name[i])))
+      return false;
+  value = (sep!=std::string_view::npos) ? arg.substr(sep+1) : std::string_view();
+  return true;
+  }
+
+static bool parseTime(std::string_view arg, gtime& out) {
+  int32_t    hour = 0, min = 0;
+  const auto end  = arg.data() + arg.size();
+  const auto h    = std::from_chars(arg.data(), end, hour);
+  if(h.ec!=std::errc() || h.ptr==end || *h.ptr!=':')
+    return false;
+  const auto m    = std::from_chars(h.ptr+1, end, min);
+  if(m.ec!=std::errc() || m.ptr!=end || hour<0 || hour>23 || min<0 || min>59)
+    return false;
+  out = gtime(hour,min);
+  return true;
+  }
+
 CommandLine::CommandLine(int argc, const char** argv) {
   instance = this;
   if(argc<1)
     return;
 
-  std::string_view mod;
+  std::string_view mod, value;
   for(int i=1;i<argc;++i) {
     std::string_view arg = argv[i];
     if(arg.find("-game:")==0) {
@@ -188,6 +216,25 @@ CommandLine::CommandLine(int argc, const char** argv) {
           shadowDisable = shadowDisable | method;
           }
         }
+      }
+    else if(isVanillaArg(arg,"-3d",value)) {
+      wrldDef = value.substr(value.find_last_of("\\/")+1);
+      }
+    else if(isVanillaArg(arg,"-player",value)) {
+      plDef = value;
+      }
+    else if(isVanillaArg(arg,"-time",value)) {
+      if(!parseTime(value,startTimeDef))
+        Log::e("invalid start time: \"", value, "\"");
+      }
+    else if(isVanillaArg(arg,"-zWindow",value)) {
+      isWindow = true;
+      }
+    else if(isVanillaArg(arg,"-zNoMusic",value)) {
+      noMusic = true;
+      }
+    else if(isVanillaArg(arg,"-zNoSound",value)) {
+      noSound = true;
       }
     else {
       Log::i("unrecognized commandline option: \"", arg, "\"");
