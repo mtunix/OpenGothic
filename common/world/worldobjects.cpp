@@ -116,7 +116,7 @@ void WorldObjects::load(Serialize &fin) {
   for(auto& i:routines)
     i.load(fin);
 
-  if(fin.version()>55) {
+  if(fin.version()>56) {
     fin.setEntry("worlds/",fin.worldName(),"/effects");
     fin.read(sz);
     for(size_t i=0; i<sz; ++i) {

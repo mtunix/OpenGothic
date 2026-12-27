@@ -57,7 +57,7 @@ void MdlVisual::load(Serialize& fin, Npc& npc) {
     rebindAttaches(*skeleton);
 
   effects.clear();
-  if(fin.version()<56)
+  if(fin.version()<57)
     return;
   uint32_t size = 0;
   fin.read(size);
